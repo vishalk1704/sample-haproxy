@@ -1,0 +1,12 @@
+# Protects pods during voluntary disruptions like node drains or maintenance
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rgw-haproxy-cephobjectstore-pdb
+  namespace: rook-ceph
+spec:
+  minAvailable: 2            # Ensure at least 2 pods are always running
+  selector:
+    matchLabels:
+      app: rgw-haproxy
+

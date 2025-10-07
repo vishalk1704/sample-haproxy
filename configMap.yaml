@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rgw-haproxy-cephobjectstore-config
+  namespace: rook-ceph
+data:
+  haproxy.cfg: |
+    # GLOBAL SETTINGS
+    global
+        log stdout format raw local0        # Send HAProxy logs to stdout
+        maxconn 2000                        # Maximum concurrent connections
+        tune.ssl.default-dh-param 2048      # SSL DH param (security, optional)
+
+    # DEFAULT SETTINGS
+    defaults
+        log global
+        mode http
+        option httplog
+        option dontlognull
+        timeout connect 5s
+        timeout client 50s
+        timeout server 50s
+        retries 0            # Do NOT retry on the same backend; we want instant failover
+        option redispatch    # Immediately send failed requests to another healthy backend
+
+    # FRONTEND: receives all traffic on port 8080
+    frontend rgw_front
+        bind *:8080
+        default_backend rgw_back
+
+    # BACKEND: list of RGW nodes
+    backend rgw_back
+        balance roundrobin       # Distribute traffic evenly among RGW nodes
+        option httpchk GET /     # Health check endpoint for RGW nodes
+        option redispatch        # Immediate failover if request fails
+        # RGW nodes with health checks
+        server rgw1 197.51.12.242:8080 check inter 5s rise 2 fall 3
+        server rgw2 197.51.12.243:8080 check inter 5s rise 2 fall 3
+        server rgw3 197.51.12.244:8080 check inter 5s rise 2 fall 3
+        server rgw4 197.51.12.245:8080 check inter 5s rise 2 fall 3
+        server rgw5 197.51.12.246:8080 check inter 5s rise 2 fall 3
+
+    # STATISTICS PAGE (optional monitoring)
+    listen stats
+        bind *:8404
+        mode http
+        stats enable
+        stats uri /stats          # Access via http://<pod-ip>:8404/stats
+        stats refresh 10s
+        stats admin if LOCALHOST

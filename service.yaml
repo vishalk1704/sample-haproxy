@@ -1,0 +1,17 @@
+# object storage endpoint : http://rgw-haproxy-CephObjectStore.svc.cluster.local:8080
+apiVersion: v1
+kind: Service
+metadata:
+  name: rgw-haproxy-cephobjectstore
+  namespace: rook-ceph
+spec:
+  type: ClusterIP              # Internal service for Loki and HAProxy stats
+  selector:
+    app: rgw-haproxy
+  ports:
+    - name: http               # Loki traffic
+      port: 8080
+      targetPort: 8080
+    - name: stats              # HAProxy stats page
+      port: 8404
+      targetPort: 8404

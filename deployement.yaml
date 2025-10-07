@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rgw-haproxy-cephobjectstore
+  namespace: rook-ceph
+spec:
+  replicas: 3  # Ensure 3 pods are running for HA
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1  # At most 1 pod can be down at a time during upgrade
+      maxSurge: 1        # Temporarily create 1 extra pod if needed
+  selector:
+    matchLabels:
+      app: rgw-haproxy
+  template:
+    metadata:
+      labels:
+        app: rgw-haproxy
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: rgw-haproxy
+                topologyKey: "kubernetes.io/hostname"  # Spread pods across nodes
+      containers:
+      - name: haproxy
+        image: haproxy:3.2.5
+        ports:
+        - containerPort: 8080   # Frontend traffic for RGW
+        - containerPort: 8404   # Stats page
+        volumeMounts:
+        - name: haproxy-config
+          mountPath: /usr/local/etc/haproxy/haproxy.cfg
+          subPath: haproxy.cfg
+        securityContext:
+          capabilities:
+            add: ["NET_BIND_SERVICE"]  # Allows binding to low ports if needed
+      volumes:
+      - name: haproxy-config
+        configMap:
+          name: rgw-haproxy-cephobjectstore-config
+
